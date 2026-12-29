@@ -5,3 +5,12 @@ call "%ProgramFiles(x86)%\Microsoft Visual Studio\2022\BuildTools\Common7\Tools\
 if not exist build mkdir build
 cd build
 cl /nologo /std:c++20 /EHsc /O2 /W4 /WX /LD /MT ../engine.cpp /Fe:stava.dll || exit /b 1
+cl /nologo /std:c++20 /EHsc /O2 /W4 /WX /LD /MT ../apo.cpp AudioBaseProcessingObjectV140.lib audiomediatypecrt.lib ole32.lib uuid.lib /Fe:StavaTone.dll /link /NODEFAULTLIB:atls.lib /EXPORT:DllCanUnloadNow,PRIVATE /EXPORT:DllGetClassObject,PRIVATE || exit /b 1
+
+
+cl /nologo /std:c++20 /EHsc /O2 /MT ../probe.cpp audiomediatypecrt.lib ole32.lib uuid.lib /Fe:probe.exe /link /NODEFAULTLIB:atls.lib || exit /b 1
+
+cl /nologo /std:c++20 /EHsc /O2 /MT ../measure.cpp ole32.lib uuid.lib /Fe:measure.exe || exit /b 1
+
+
+

@@ -1,7 +1,31 @@
 # STAVA FX
 
-Windows x64 stereo processing prototype. This is a library and an offline test,
-not a registered APO. It does not open a playback device or change Windows.
+## Windows endpoint preview
+
+StavaTone.dll is a native x64 endpoint effect. It processes stereo float at
+48 kHz and passes other negotiated float formats through. The fixed preview
+uses Bass 20, Treble 10, flat EQ, -4 dB gain and a peak clamp. The real-time
+path has no BASS dependency. calibrate.py fits two filters from the offline
+BASS reference impulse responses. The maximum measured gain error between
+20 Hz and 20 kHz was under 0.00004 dB before gain and clamping.
+
+Build with build.cmd. Run build\probe.exe to test the DLL with the default
+mix format before installing. An elevated PowerShell 7 can run
+./endpoint.ps1 -Endpoint <render-device-guid> -Action Install for one device
+with a free EFX slot. This is local development registration, not a signed
+driver package. Driver updates may reset the association. On and Off switch
+only this effect. Remove unregisters it. These actions interrupt Windows audio.
+The original effect properties are exported under Program Files\STAVA FX.
+The two STAVA cmd files use pwsh and request elevation for switching.
+
+build\measure.exe plays three quiet tones for 1.5 s on the default output
+and analyzes the shared mix in memory. Pause other playback before testing.
+The live test with the installed effect measured -1.8380, -3.5205 and
+-2.5126 dB at 60, 1000 and 12000 Hz, compared to 0 dB before activation.
+This checks digital output, not acoustic response. Exclusive streams may
+bypass the effect. Do not apply the same EQ twice in the player.
+
+## Offline reference
 
 ## Build and verify
 
@@ -33,12 +57,3 @@ This compares DSP output before playback volume. System preamp is a separate
 post-effect gain with unity default. It excludes the player's 0.8 volume
 factor, file-specific gain and master volume. The player limiter is a
 compressor before EQ, not a final peak ceiling. Positive boosts can clip.
-
-## Before endpoint deployment
-
-Implement COM lifetime, format negotiation, lock/reset, per-device control and
-a reversible installer. Verify real-time safety of the third-party calls
-(including locks and allocations), protected audio compatibility and licensing
-before deployment. Check passthrough on failure, glitches and measured latency
-in an isolated host before testing on an endpoint. Avoid double processing
-when the player EQ and endpoint EQ are both enabled.
