@@ -16,7 +16,7 @@ with a free EFX slot. This is local development registration, not a signed
 driver package. Driver updates may reset the association. On and Off switch
 only this effect. Remove unregisters it. These actions interrupt Windows audio.
 The original effect properties are exported under Program Files\STAVA FX.
-The two STAVA cmd files use pwsh and request elevation for switching.
+The two STAVA cmd files use Windows PowerShell and request elevation for switching.
 
 build\measure.exe plays three quiet tones for 1.5 s on the default output
 and analyzes the shared mix in memory. Pause other playback before testing.
