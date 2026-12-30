@@ -12,12 +12,15 @@ from knobs import KnobGraphic
 from routing import Router
 from sessions import NAMES
 from PyQt6.QtWidgets import QFileIconProvider
-from PyQt6.QtCore import QFileInfo
+from PyQt6.QtCore import QFileInfo, QSize
+from PyQt6.QtSvg import QSvgRenderer
 
 STYLE="""
 QWidget{background:#121419;color:#eef1f7;font:14px 'Segoe UI';}
 QFrame#panel{border:1px solid #393d46;border-radius:17px}
 QLabel{background:transparent}
+QToolTip{background:#242a34;color:#edf4ff;border:1px solid #495568;padding:4px 7px;}
+QPushButton#symbol{padding:0px;}
 QLabel#brand{font:800 21px 'Segoe UI';letter-spacing:1px}
 QLabel#muted{color:#a7afbe;font-size:12px}
 QPushButton,QComboBox,QLineEdit{background:#21252d;border:1px solid #303642;border-radius:8px;
@@ -64,6 +67,27 @@ def button(text,fn,check=False):
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     return b
 
+def symbol(title,asset,callback):
+    b=button('',callback,True)
+    b.setObjectName('symbol')
+    b.setAccessibleName(title)
+    b.setToolTip(title)
+    b.setFixedHeight(36)
+    b.setIconSize(QSize(20,20))
+    svg=(Path(__file__).parent/'icons'/(asset+'.svg')).read_bytes()
+    glyph=QIcon()
+    for state,color in [(QIcon.State.Off,b'#d4dae5'),(QIcon.State.On,b'#9cd5ff')]:
+        renderer=QSvgRenderer(svg.replace(b'currentColor',color))
+        for size in (20,25,30,40,60):
+            pix=QPixmap(size,size)
+            pix.fill(Qt.GlobalColor.transparent)
+            painter=QPainter(pix)
+            renderer.render(painter)
+            painter.end()
+            glyph.addPixmap(pix,QIcon.Mode.Normal,state)
+    b.setIcon(glyph)
+    return b
+
 class GainSlider(QSlider):
     # One stored unit is 0.5 dB. Ignore the system's lines-per-scroll setting.
     def __init__(self):
@@ -89,6 +113,8 @@ class Panel(QFrame):
         self.setWindowTitle('STAVA FX')
         self.store=store
         self.rules=store.data.setdefault('apps',{})
+        self.appPresets=store.data.setdefault('appPresets',{})
+        initialize=store.initialize_app_default()
         self.router=Router()
         self.appsMode=False
         self.appKey=None
@@ -114,8 +140,8 @@ class Panel(QFrame):
         top.addWidget(close)
         modes=row(body)
         self.modes=[]
-        for i,title in enumerate(['Global','Per device','Apps']):
-            b=button(title,lambda _,i=i:self.mode(i),True)
+        for i,(title,asset) in enumerate([('Global','globe'),('Per device','headphones'),('Apps','layout-grid')]):
+            b=symbol(title,asset,lambda _,i=i:self.mode(i))
             modes.addWidget(b,1)
             self.modes.append(b)
         self.output=QComboBox()
@@ -165,8 +191,9 @@ class Panel(QFrame):
         controls.addWidget(self.saveAs)
         self.presets={'STAVA Original':DEFAULT,'Flat':FLAT,**store.data['presets']}
         self.preset.addItems(['Custom',*self.presets])
-        self.expand=button('Equalizer   ▾',self.toggleEq)
-        body.addWidget(self.expand)
+        self.expand=symbol('Equalizer','sliders-vertical',self.toggleEq)
+        self.expand.setFixedWidth(42)
+        controls.addWidget(self.expand)
         self.eq=QWidget()
         eq=QHBoxLayout(self.eq)
         eq.setContentsMargins(0,0,0,0)
@@ -191,6 +218,7 @@ class Panel(QFrame):
         body.addWidget(self.eq)
         self.eq.hide()
         self.refresh(True)
+        if initialize:self.persist()
         self.poll=QTimer(self,interval=2000)
         self.poll.timeout.connect(self.refresh)
         self.poll.start()
@@ -238,6 +266,7 @@ class Panel(QFrame):
 
     def resetApp(self):
         self.rules.pop(self.appKey,None)
+        self.appPresets.pop(self.appKey,None)
         self.router.publish(self.rules)
         self.persist()
         self.menuState=None
@@ -247,12 +276,24 @@ class Panel(QFrame):
         custom=self.appKey in self.rules
         self.inherit.setEnabled(custom)
         if not self.appKey:msg='Play audio to see apps on this output'
-        elif not custom:msg='Using '+('Per device' if self.store.data['per'] else 'Global')+'  ·  Edit to override'
+        elif not custom:
+            base=self.defaultTitle() or ('Per device' if self.store.data['per'] else 'Global')
+            msg=f'Using {base}  ·  Edit to override'
         else:
             state=self.router.status.get((self.selected,self.appKey),'Waiting for audio')
             msg=state+'  ·  App profile on all outputs'
         self.scope.setText(msg)
         self.scope.setToolTip('App settings replace base effects. Keep STAVA FX running in the tray.')
+
+    def defaultTitle(self):
+        name=self.store.data.get('appDefault')
+        if name in self.presets and self.presets[name][1:]==self.store.get(self.selected)[1:]:
+            return name
+        return None
+
+    def appName(self):
+        item=self.router.snapshot.get(self.selected,{}).get(self.appKey)
+        return item.name if item else NAMES.get(self.appKey,Path(self.appKey).stem)
 
     def profile(self):
         if self.appsMode and self.appKey in self.rules:return self.rules[self.appKey].copy()
@@ -294,6 +335,7 @@ class Panel(QFrame):
         if self.selected==self.current and status=='Connected':info+='   ·   Default output'
         self.scope.setText(info+('   ·   '+str(rate/1000).rstrip('0').rstrip('.')+' kHz' if rate else ''))
         self.scope.setToolTip(name if per else '\n'.join(names))
+        self.saveAs.setText('Save' if self.appsMode else 'Save as…')
         if self.appsMode:self.appInfo()
         for widget in [*self.knobs,self.eq,self.power,self.preset,self.saveAs]:
             widget.setEnabled(bool(self.appKey) if self.appsMode else status=='Connected' or (not per and bool(names)))
@@ -330,6 +372,11 @@ class Panel(QFrame):
         for v,x,s in zip(self.readouts,p[3:],self.sliders):
             v.setText(f'{x/2:g}')
             s.setToolTip(f'{s.accessibleName()}   {x/2:+g} dB')
+        preferred=self.appPresets.get(self.appKey) if self.appsMode else None
+        for title in (preferred,self.defaultTitle()):
+            if title in self.presets and self.presets[title][1:]==p[1:]:
+                self.preset.setCurrentText(title)
+                return
         self.preset.setCurrentIndex(next((i for i,v in enumerate(self.presets.values(),1) if p[1:]==v[1:]),0))
 
     def edit(self,*_):
@@ -356,26 +403,36 @@ class Panel(QFrame):
 
     def applyPreset(self,i):
         if i:
-            p=self.presets[self.preset.itemText(i)].copy()
+            title=self.preset.itemText(i)
+            if self.appsMode and self.appKey:self.appPresets[self.appKey]=title
+            p=self.presets[title].copy()
             p[0]=int(self.power.isChecked())
             self.showValues(p)
             self.edit()
 
     def savePreset(self):
-        title,ok=QInputDialog.getText(self,'Save preset','Preset name')
-        title=title.strip()
-        if not ok or not title:return
-        if title in self.presets or title=='Custom':
-            QMessageBox.information(self,'STAVA FX','Choose a different name.')
-            return
+        if self.appsMode:
+            if not self.appKey:return
+            title=self.store.next_app_title(self.appName())
+            self.appPresets[self.appKey]=title
+            self.rules[self.appKey]=self.profile()
+            self.appInfo()
+        else:
+            title,ok=QInputDialog.getText(self,'Save preset','Preset name')
+            title=title.strip()
+            if not ok or not title:return
+            if title.casefold() in {t.casefold() for t in ['Custom',*self.presets]}:
+                QMessageBox.information(self,'STAVA FX','Choose a different name.')
+                return
         self.presets[title]=self.store.data['presets'][title]=self.profile()
+        if self.store.initialize_app_default():self.sync()
         self.preset.addItem(title)
         self.preset.setCurrentText(title)
         self.persist()
 
     def toggleEq(self):
         self.eq.setVisible(self.eq.isHidden())
-        self.expand.setText('Equalizer   ▾' if self.eq.isHidden() else 'Equalizer   ▴')
+        self.expand.setChecked(not self.eq.isHidden())
         self.fit()
 
     def fit(self):

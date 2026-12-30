@@ -5,7 +5,8 @@
 Open **STAVA FX** in Start or run **STAVA FX.cmd**. Click the amber and blue
 tray icon for Bass and Treble. Drag vertically or use the wheel. The power
 switch bypasses processing. Equalizer expands the ten bands and preamp.
-Save as creates a named preset. Right-click for start at sign-in or Quit tray.
+Hover over the globe, headphones, grid or slider icon to see its label.
+Global and Per device offer Save as for a named preset. Right-click for start at sign-in or Quit tray.
 
 Global changes all connected STAVA outputs together. Per device restores
 independent profiles. A dot marks the Windows default. Selecting an output
@@ -28,7 +29,11 @@ Per device and switch off one of the stages to avoid applying EQ twice.
 ## Apps (experimental)
 
 Select a playback device and choose a session in **Apps**. Active apps appear
-first. Adjust EQ, Bass, Treble or power to create a saved override. **Off**
+first. If a saved Main preset exists, its tone settings initialize the global
+base once. Subsequent Global and Per device edits still apply to apps without
+overrides. Save in Apps creates a numbered snapshot using the display name,
+such as Google Chrome 1 or Discord 1. Each app has its own sequence.
+Adjust EQ, Bass, Treble or power to create a saved override. **Off**
 bypasses STAVA for that app, even with Global enabled. **Use default** removes
 the override. Rules follow the executable name across devices. A saved rule
 can be enabled even when the base profile is off. External player effects
@@ -130,3 +135,5 @@ This compares DSP output before playback volume. System preamp is a separate
 post-effect gain with unity default. It excludes the player's 0.8 volume
 factor, file-specific gain and master volume. The player limiter is a
 compressor before EQ, not a final peak ceiling. Positive boosts can clip.
+
+The tray uses four SVG icons from [Lucide](https://lucide.dev/) under the [included license](icons/LICENSE).

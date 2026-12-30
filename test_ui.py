@@ -108,3 +108,72 @@ assert fx_key(None,['other',tray.PRIMARY.lower()])==tray.PRIMARY
 assert fx_key(tray.PRIMARY,None)==tray.PRIMARY
 assert fx_key('unexpected',[]) is None
 print('PASS single and composite EFX detection')
+
+
+# Test migrating the old base, keeping real overrides and numbering snapshots.
+with TemporaryDirectory() as tmp, patch('tray.devices',return_value=(a,devices)), \
+        patch('controls.publish') as publish, patch('routing.sessions',return_value={a:active}), \
+        patch('tray.QInputDialog.getText') as prompt:
+    path=Path(tmp)/'profiles.json'
+    store=Store(path)
+    main=[1,20,10,0,6,4,2]+[0]*7
+    prior=[1,16,*main[2:]]
+    store.data.update({'global':prior,'presets':{'Main':main},'apps':{
+        'chrome.exe':prior.copy(),'game.exe':[0,*prior[1:]],'music.exe':DEFAULT.copy()}})
+    panel=tray.Panel(store)
+    panel.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    panel.show()
+    app.processEvents()
+    assert store.get(a)==store.get(b)==main
+    publish.assert_any_call(tray.PRIMARY,main)
+    assert 'chrome.exe' not in panel.rules and panel.rules['game.exe']==[0,*main[1:]]
+    assert panel.rules['music.exe']==DEFAULT
+    for btn,title in zip([*panel.modes,panel.expand],['Global','Per device','Apps','Equalizer']):
+        assert not btn.text() and not btn.icon().isNull()
+        assert btn.accessibleName()==btn.toolTip()==title
+    panel.expand.click()
+    assert panel.expand.isChecked() and panel.eq.isVisible()
+    panel.expand.click()
+    assert not panel.expand.isChecked() and panel.eq.isHidden()
+    panel.modes[2].click()
+    def choose(key):
+        index=panel.appBox.findData(key)
+        panel.appBox.setCurrentIndex(index)
+        panel.chooseApp(index)
+    choose('chrome.exe')
+    assert panel.preset.currentText()=='Main' and panel.saveAs.text()=='Save'
+    assert 'Using Main' in panel.scope.text()
+    panel.knobs[0].setValue(35)
+    panel.saveAs.click()
+    assert panel.preset.currentText()=='Google Chrome 1'
+    panel.sliders[1].setValue(7)
+    panel.saveAs.click()
+    assert panel.preset.currentText()=='Google Chrome 2'
+    choose('discord.exe')
+    assert panel.preset.currentText()=='Main'
+    panel.knobs[1].setValue(43)
+    panel.saveAs.click()
+    assert panel.preset.currentText()=='Discord 1'
+    panel.router.close()
+    panel.close()
+    panel=tray.Panel(Store(path))
+    panel.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    panel.show()
+    panel.mode(2)
+    choose('chrome.exe')
+    assert panel.preset.currentText()=='Google Chrome 2'
+    panel.saveAs.click()
+    assert panel.preset.currentText()=='Google Chrome 3'
+    presets=Store(path).data['presets']
+    assert presets['Main']==main and presets['Google Chrome 1'][4]==6
+    assert presets['Google Chrome 2'][4]==7 and presets['Discord 1'][2]==43
+    assert not prompt.called
+    panel.inherit.click()
+    assert panel.profile()==main and panel.preset.currentText()=='Main'
+    panel.mode(0)
+    assert panel.saveAs.text()=='Save as…'
+    panel.knobs[0].setValue(24)
+    panel.persist()
+    assert not panel.store.initialize_app_default() and Store(path).get(a)[1]==24
+    panel.router.close()
+    print('PASS Main default, icon controls, tooltips and independent app numbering across restarts')

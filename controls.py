@@ -91,6 +91,29 @@ class Store:
         self.data={'global':DEFAULT.copy(),'per':False,'outputs':{},'presets':{}}
         if path.is_file():
             self.data.update(json.loads(path.read_text(encoding='utf8')))
+    def initialize_app_default(self):
+        # Seed the actual endpoint once. No process matching is needed for
+        # apps that use the default, even with the tray closed.
+        d=self.data
+        name=next((k for k in d['presets'] if k.casefold()=='main'),None)
+        if not name or 'appDefault' in d:return False
+        previous=d['global']
+        d['global']=[previous[0],*d['presets'][name][1:]]
+        for key,rule in list(d.get('apps',{}).items()):
+            if rule==previous:
+                del d['apps'][key]
+            elif rule[1:]==previous[1:]:
+                d['apps'][key]=[rule[0],*d['global'][1:]]
+        d['appDefault']=name
+        return True
+
+    def next_app_title(self,name):
+        prefix=name.strip()+' '
+        pattern=re.compile(re.escape(prefix)+r'([0-9]+)',re.IGNORECASE)
+        numbers=(int(m[1]) for title in self.data['presets']
+                 if (m:=pattern.fullmatch(title)))
+        return prefix+str(max(numbers,default=0)+1)
+
     def get(self,guid):
         d=self.data
         return d['outputs'].get(guid,d['global']).copy() if d['per'] else d['global'].copy()
