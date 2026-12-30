@@ -60,6 +60,24 @@ def button(text,fn,check=False):
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     return b
 
+class GainSlider(QSlider):
+    # One stored unit is 0.5 dB. Ignore the system's lines-per-scroll setting.
+    def __init__(self):
+        super().__init__(Qt.Orientation.Vertical)
+        self._wheel_delta=0
+
+    def wheelEvent(self,event):
+        delta=event.angleDelta().y()
+        if event.phase()==Qt.ScrollPhase.ScrollBegin or delta*self._wheel_delta<0:
+            self._wheel_delta=0
+        self._wheel_delta+=delta
+        steps=int(self._wheel_delta/120)
+        if steps:
+            self._wheel_delta-=steps*120
+            self.setValue(self.value()+steps)
+        event.accept()
+
+
 class Panel(QFrame):
     def __init__(self,store):
         super().__init__(None,Qt.WindowType.Tool|Qt.WindowType.FramelessWindowHint|Qt.WindowType.WindowStaysOnTopHint)
@@ -135,7 +153,7 @@ class Panel(QFrame):
             eq.addLayout(col,1)
             v=label('0','muted')
             col.addWidget(v,0,Qt.AlignmentFlag.AlignCenter)
-            slider=QSlider(Qt.Orientation.Vertical)
+            slider=GainSlider()
             slider.setRange(-24,24)
             slider.setFixedSize(28,145)
             slider.setAccessibleName(title)

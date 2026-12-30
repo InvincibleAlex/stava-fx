@@ -18,6 +18,28 @@ with TemporaryDirectory() as tmp, patch('tray.devices',return_value=(a,devices))
     panel.toggleEq()
     app.processEvents()
     panel.grab().save('build/eq.png')
+    from PyQt6.QtCore import QPointF,QPoint,Qt
+    from PyQt6.QtGui import QWheelEvent
+    def scroll(slider,delta):
+        event=QWheelEvent(QPointF(),QPointF(),QPoint(),QPoint(0,delta),
+                          Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier,
+                          Qt.ScrollPhase.NoScrollPhase,False)
+        app.sendEvent(slider,event)
+    for i,slider in enumerate(panel.sliders):
+        start=slider.value()
+        for delta,offset in [(120,1),(-120,0),(60,0),(60,1),(-240,-1),(120,0)]:
+            scroll(slider,delta)
+            assert slider.value()==start+offset
+            assert float(panel.readouts[i].text())==(start+offset)/2
+            assert panel.store.get(a)[3+i]==start+offset
+        slider.setValue(24)
+        scroll(slider,120)
+        assert slider.value()==24
+        slider.setValue(-24)
+        scroll(slider,-120)
+        assert slider.value()==-24
+        slider.setValue(start)
+    print('PASS 0.5 dB per notch, fine scrolling and limits on all 11 sliders')
     panel.knobs[0].setValue(35)
     panel.sliders[1].setValue(-4)
     assert all(panel.store.get(g)[1]==35 for g in [a,b])
