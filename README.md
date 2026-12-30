@@ -10,25 +10,46 @@ Save as creates a named preset. Right-click for start at sign-in or Quit tray.
 Global changes all connected STAVA outputs together. Per device restores
 independent profiles. A dot marks the Windows default. Selecting an output
 edits its profile without rerouting audio. New devices appear automatically.
-Choose Connect this output for a compatible device with a free endpoint
-effects slot. Registration or removal requires elevation and restarts audio.
-Ordinary edits do not restart audio. Existing manufacturer EFX are left alone.
+The STAVA FX Output Manager service checks active playback devices every
+four seconds. It adds STAVA to compatible outputs, including composite
+endpoint chains such as Realtek with Nahimic. The original effect order
+is retained. Microphones and devices with Windows enhancements disabled
+are excluded. Legacy or ambiguous effect configurations can be skipped.
+
+The first registration of a device may briefly restart Windows Audio.
+Existing connections, EQ changes and profile switching do not require a
+restart. If another running service depends on Windows Audio, the refresh
+can be deferred until the next audio restart. New outputs inherit the last
+global profile even when the tray is closed. Returning outputs keep their
+own settings while Per device is enabled. A new endpoint ID is treated as
+a new device. If a virtual device feeds a second processed output, use
+Per device and switch off one of the stages to avoid applying EQ twice.
 
 ## Local development install
 
-Build with build.cmd on Windows x64. With administrator privileges use
-`./endpoint.ps1 -Endpoint <render-device-guid> -Action Install` for the first
-endpoint or Update for the existing primary. Run setup-tray.ps1 as the desktop
-user with uv installed. Keep the checkout in place for the Start shortcut.
-Additional devices use output.ps1 with Attach or Detach. Detach secondary
-outputs before removing the primary. STAVA On.cmd and STAVA Off.cmd are
-legacy primary-only registration tools, independent of the live tray switch.
+1. Build with build.cmd on Windows x64. The service uses the .NET Framework
+   4.x compiler already present on Windows.
+2. On a first installation, register a primary playback endpoint with a
+   free EFX slot via elevated PowerShell and
+   `./endpoint.ps1 -Endpoint <render-device-guid> -Action Install`.
+3. Run `./auto-setup.ps1` from elevated PowerShell under the desktop account.
+   This installs the APO and the automatic LocalSystem service in Program Files.
+   The service has no user command interface. Registration metadata is kept
+   in HKLM under Software\STAVA FX\AutoOutputs. See outputs.log in the
+   installation folder for new registrations.
+4. Run setup-tray.ps1 with uv installed as the desktop user. Keep the
+   checkout in place for the Start shortcut.
+
+To stop automatic pairing and restore the previous APO, use
+`./auto-setup.ps1 -Action Remove` as administrator. This restores the
+service-managed chains while keeping pre-existing manual registrations.
+Legacy output.ps1 can then detach older manual secondary outputs before
+removing the primary. Prefer the tray power switch for ordinary bypass.
 
 This development APO is unsigned. The current build expects C:\Program Files.
-It processes stereo float at 44.1–192 kHz and passes other formats through.
-Live verification covered 48 kHz on USB and HDMI. Exclusive streams may bypass
-the effect. Device association may be reset by a driver update.
-
+It processes float output at 8–192 kHz with 1–8 channels. Filters above
+46% of sample rate are skipped. Exclusive streams may bypass the effect.
+Driver updates can reset device associations.
 The tray saves profiles in %LOCALAPPDATA%\STAVA FX\profiles.json. The APO
 reads numeric settings from two alternating slots in a mapped file per
 registered device. Each device retains its last settings after the tray
@@ -39,9 +60,10 @@ Avoid applying the same EQ a second time in a player.
 
 ## Verification
 
-Run test_ui.py using the tray environment for simulated device changes and
-preset checks. build\probe.exe checks the default reference curve with a
-48 kHz stereo output and STAVA Original selected. build\measure.exe plays
+Run test-outputs.cmd to test setup, repeat scans and rollback in an isolated
+registry fixture. Run test_ui.py in the tray environment for simulated
+device changes and preset checks. With a 48 kHz stereo default output,
+build\probe.exe checks the reference curve and 24 synthetic mix formats. build\measure.exe plays
 three quiet tones and measures the shared mix. Pass a full Windows endpoint
 ID to test a specific output. Pause other playback for measurement.
 ## Offline reference

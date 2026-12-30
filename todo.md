@@ -11,10 +11,12 @@ Interfața principală se deschide din iconița STAVA FX de lângă ceas. Priori
 - [x] Salvează profilul global și profilurile individuale. Verifică restaurarea lor la schimbarea și reconectarea ieșirilor compatibile.
 - [x] La închiderea panoului, păstrează iconița disponibilă. La ieșirea completă din aplicația tray, APO-ul trebuie să continue cu ultimele setări salvate.
 
-Verificat la 48 kHz pe Samsung USB C și NVIDIA HDMI. Reconectarea a fost simulată în testul interfeței. Pentru o ieșire nouă, utilizatorul confirmă prima asociere.
+Verificat la 48 kHz pe Samsung USB C și NVIDIA HDMI. Reconectarea a fost simulată în testul interfeței. Serviciul adaugă automat ieșirile de redare compatibile, inclusiv când panoul este închis.
 
 ## Verificări rămase
 
 - [ ] Test fizic de deconectare și reconectare USB, inclusiv după repornirea calculatorului.
 - [ ] Teste pe Bluetooth și la alte frecvențe de eșantionare.
-- [ ] Compatibilitate cu ieșirile care au deja efecte EFX ale producătorului.
+- [x] Integrare în lista de efecte Realtek, cu păstrarea celor trei efecte existente și verificarea răspunsului prin loopback.
+- [x] Detectare automată în fundal și aplicarea profilului global pe ieșirile noi.
+- [x] Verificări la 48 kHz pe Samsung USB, Realtek, NVIDIA și trei ieșiri virtuale Nahimic.

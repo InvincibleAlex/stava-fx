@@ -65,7 +65,7 @@ public:
         if(FAILED(hr)) return hr;
         capacity=min(a[0]->u32MaxFrameCount,b[0]->u32MaxFrameCount);
         rate=GetFramesPerSecond();
-        active=rate>=44100 && rate<=192000 && m_u32SamplesPerFrame==2;
+        active=rate>=8000 && rate<=192000 && m_u32SamplesPerFrame>=1 && m_u32SamplesPerFrame<=8;
         span=unsigned(rate*.012);
         return Reset();
     }
@@ -85,14 +85,16 @@ public:
         }
         if(!fade && profile.read(current)){banks[index^1].configure(current,rate);fade=span;}
         bool sound=false;
-        for(UINT32 i=0;i<count*2;++i){
+        const auto channels=m_u32SamplesPerFrame;
+        for(UINT32 i=0;i<count*channels;++i){
+            const auto ch=i%channels;
             double v=flags==BUFFER_SILENT?0:x[i];
             if(!std::isfinite(v)) v=0;
-            double wet=banks[index].tick(i%2,v);
+            double wet=banks[index].tick(ch,v);
             if(fade){
                 double mix=double(fade)/span;
-                wet=wet*mix+banks[index^1].tick(i%2,v)*(1-mix);
-                if(i%2 && --fade==0)index^=1;
+                wet=wet*mix+banks[index^1].tick(ch,v)*(1-mix);
+                if(ch+1==channels && --fade==0)index^=1;
             }
             v=wet;
             y[i]=float(max(-1.,min(1.,v)));
@@ -130,4 +132,3 @@ STDAPI DllGetClassObject(REFCLSID c,REFIID i,void** p){
     if(!f) return E_OUTOFMEMORY;
     auto hr=f->QueryInterface(i,p); f->Release();return hr;
 }
-

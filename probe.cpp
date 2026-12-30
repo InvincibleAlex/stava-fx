@@ -52,12 +52,13 @@ int main(int argc,char**){
         }
         OK(client->Stop());CoTaskMemFree(wf);puts("Shared playback OK");return 0;
     }
+    // Exercise the standalone DLL without reading an installed endpoint profile.
     ComPtr<IAudioMediaType> fmt;
     OK(CreateAudioMediaType(wf,sizeof(*wf)+wf->cbSize,&fmt));
     CoTaskMemFree(wf);
     auto dll=LoadLibraryW(L"StavaTone.dll");assert(dll);
     auto get=reinterpret_cast<decltype(&DllGetClassObject)>(GetProcAddress(dll,"DllGetClassObject"));assert(get);
-    CLSID cls;OK(CLSIDFromString(L"{8AC5E685-2111-43F8-B79D-0B636381A222}",&cls));
+    CLSID cls;OK(CLSIDFromString(L"{8AC5E685-0000-0000-0000-000000000001}",&cls));
     ComPtr<IClassFactory> f;OK(get(cls,IID_PPV_ARGS(&f)));
     ComPtr<IAudioProcessingObject> obj;OK(f->CreateInstance(nullptr,IID_PPV_ARGS(&obj)));
     ComPtr<IAudioProcessingObjectRT> rt; OK(obj.As(&rt));
@@ -91,9 +92,30 @@ int main(int argc,char**){
     for(int k=0;k<200;k++) rt->APOProcess(1,&px,1,&py);
     assert(y.u32BufferFlags==BUFFER_SILENT);
     OK(cfg->UnlockForProcess());
-    puts("PASS");
+    for(unsigned channels:{1u,2u,6u,8u}){
+        for(unsigned rate:{8000u,16000u,44100u,48000u,96000u,192000u}){
+            UNCOMPRESSEDAUDIOFORMAT af{KSDATAFORMAT_SUBTYPE_IEEE_FLOAT,channels,4,32,float(rate),0};
+            ComPtr<IAudioMediaType> media;
+            OK(CreateAudioMediaTypeFromUncompressedAudioFormat(&af,&media));
+            float input[8*480]{},output[8*480]{};
+            a.pFormat=b.pFormat=media.Get();
+            a.pBuffer=x.pBuffer=UINT_PTR(input);
+            b.pBuffer=y.pBuffer=UINT_PTR(output);
+            OK(cfg->LockForProcess(1,&pa,1,&pb));
+            x.u32BufferFlags=BUFFER_VALID;
+            for(int j=0;j<240;++j){
+                for(unsigned i=0;i<480;i++)input[channels*i+channels-1]=.1f;
+                rt->APOProcess(1,&px,1,&py);
+                assert(y.u32ValidFrameCount==480 && y.u32BufferFlags==BUFFER_VALID);
+                for(unsigned i=0;i<480*channels;i++){
+                    assert(std::isfinite(output[i]));
+                    if(i%channels!=channels-1)assert(output[i]==0);
+                }
+            }
+            printf("%u %u %f\n",channels,rate,output[480*channels-1]);
+            assert(fabs(output[480*channels-1]-.0630957)<.001);
+            OK(cfg->UnlockForProcess());
+        }
+    }
+    puts("PASS: 24 formats, channel isolation, reset, silence and reference");
 }
-
-
-
-

@@ -1,6 +1,7 @@
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][Guid]$Endpoint,[ValidateSet('Attach','Detach')][string]$Action='Attach')
 $ErrorActionPreference='Stop'
+if(Get-Service StavaFXOutputs -ErrorAction SilentlyContinue){throw 'Automatic pairing is installed. Use the tray switch in Per device mode.'}
 . "$PSScriptRoot\profile.ps1"
 $dir="$env:ProgramFiles\STAVA FX"
 $target="$dir\StavaTone.dll"

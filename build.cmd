@@ -14,3 +14,5 @@ cl /nologo /std:c++20 /EHsc /O2 /MT ../measure.cpp ole32.lib uuid.lib /Fe:measur
 
 
 
+"%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 /optimize+ /r:System.ServiceProcess.dll /out:StavaOutputs.exe ..\Outputs.cs || exit /b 1
+

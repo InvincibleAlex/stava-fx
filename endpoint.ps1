@@ -88,6 +88,7 @@ if($Action -eq 'Install'){
     Start-Sleep 2
 } elseif($Action -eq 'Remove'){
     if((Get-Content "$dir\device.txt") -ne $Endpoint.ToString()){throw 'Different endpoint'}
+    if(Get-Service StavaFXOutputs -ErrorAction SilentlyContinue){throw 'Remove automatic pairing first with auto-setup.ps1 -Action Remove'}
     if(Get-ChildItem "$dir\{8AC5E685-*.bin" | Where-Object {$_.BaseName -ne $id -and (Test-Path "HKLM:\SOFTWARE\Classes\CLSID\$($_.BaseName)")}){throw 'Detach secondary outputs before uninstalling the main APO'}
     Remove-Tone
 }

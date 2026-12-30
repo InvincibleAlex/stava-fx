@@ -1,5 +1,5 @@
 import sys
-import ctypes
+
 from pathlib import Path
 from PyQt6.QtCore import Qt, QTimer, QRectF, QPoint
 from PyQt6.QtGui import QIcon, QPainter, QColor, QPixmap, QPen, QCursor
@@ -97,8 +97,6 @@ class Panel(QFrame):
         self.scope=label('','muted')
         self.scope.setWordWrap(True)
         body.addWidget(self.scope)
-        self.attach=button('Connect this output',self.connectDevice)
-        body.addWidget(self.attach)
         tones=row(body)
         self.knobs=[]
         self.values=[]
@@ -165,7 +163,7 @@ class Panel(QFrame):
             display=label_ if label_ not in ('Speakers','Headset Earphone','Headphones','Audio') else name
             text=('●  ' if guid==current else '')+display
             if len(text)>35:text=text[:32]+'…'
-            self.output.addItem(text,guid)
+            self.output.addItem(text if status=='Connected' else '○  '+text,guid)
             self.output.setItemData(self.output.count()-1,f'{name} · {label_} · {status}',Qt.ItemDataRole.ToolTipRole)
         self.output.setCurrentIndex(self.output.findData(self.selected))
         self.load()
@@ -183,12 +181,10 @@ class Panel(QFrame):
         info=('Only this output' if per else f'All connected outputs ({len(names)})')
         if status!='Connected':info=status
         self.output.setToolTip(name+'  ·  '+status)
-        if not per and names and status!='Connected':info+='  ·  Global: '+', '.join(names)
+        if not per and names and status!='Connected':info+=f'  ·  Global ({len(names)})'
         if self.selected==self.current and status=='Connected':info+='   ·   Default output'
         self.scope.setText(info+('   ·   '+str(rate/1000).rstrip('0').rstrip('.')+' kHz' if rate else ''))
         self.scope.setToolTip(name if per else '\n'.join(names))
-        self.attach.setVisible(status=='Available' or (key is not None and key!=PRIMARY))
-        self.attach.setText('Disconnect STAVA FX' if key else 'Connect this output…')
         for widget in [*self.knobs,self.eq,self.power,self.preset]:
             widget.setEnabled(status=='Connected' or (not per and bool(names)))
         self.showValues(self.store.get(self.selected))
@@ -251,29 +247,16 @@ class Panel(QFrame):
         self.preset.setCurrentText(title)
         self.persist()
 
-    def connectDevice(self):
-        guid=self.selected
-        name,key,*_=self.outputs[guid]
-        action='Detach' if key else 'Attach'
-        if QMessageBox.question(self,'STAVA FX',f'{action} STAVA FX · {name}?\nWindows audio will restart once.')!=QMessageBox.StandardButton.Yes:return
-        script=Path(__file__).with_name('output.ps1')
-        args=f'-NoProfile -ExecutionPolicy RemoteSigned -File "{script}" -Endpoint {guid.strip("{}")} -Action {action}'
-        ret=ctypes.windll.shell32.ShellExecuteW(None,'runas','powershell.exe',args,None,0)
-        if ret<=32:QMessageBox.warning(self,'STAVA FX','Could not start device setup.')
-        else:QTimer.singleShot(8000,self.checkSetup)
-
-    def checkSetup(self):
-        self.refresh(True)
-
     def toggleEq(self):
         self.eq.setVisible(self.eq.isHidden())
         self.expand.setText('Equalizer   ▾' if self.eq.isHidden() else 'Equalizer   ▴')
         self.fit()
 
     def fit(self):
-        self.setFixedWidth(374 if self.eq.isHidden() else 558)
+        width=374 if self.eq.isHidden() else 558
         self.layout().activate()
-        self.setFixedHeight(self.layout().sizeHint().height())
+        height=self.layout().totalHeightForWidth(width)
+        self.setFixedSize(width,max(self.layout().sizeHint().height(),height))
         if self.anchor is not None:
             screen=QApplication.screenAt(self.anchor) or QApplication.primaryScreen()
             r=screen.availableGeometry().adjusted(10,10,-10,-10)

@@ -38,3 +38,24 @@ with TemporaryDirectory() as tmp, patch('tray.devices',return_value=(a,devices))
     assert panel.store.get(b)==DEFAULT
     print('PASS tray, global, per device, persistence, reconnection, bypass, presets')
 
+    # New active endpoint joins on the next poll, without a connect action.
+    c='c'
+    third=('Realtek(R) Audio','three','Connected',48000,'Speakers')
+    dev.return_value=(c,{**devices,c:third})
+    panel.refresh()
+    assert panel.selected==c and panel.store.get(c)==DEFAULT
+    publish.assert_any_call('three',DEFAULT)
+    panel.mode(True)
+    panel.knobs[1].setValue(43)
+    dev.return_value=(a,devices)
+    panel.refresh()
+    dev.return_value=(c,{**devices,c:third})
+    panel.refresh()
+    assert panel.knobs[1].value()==43 and panel.store.get(b)[2]==10
+    print('PASS new automatic device and per-device reconnection')
+
+from controls import fx_key
+assert fx_key(None,['other',tray.PRIMARY.lower()])==tray.PRIMARY
+assert fx_key(tray.PRIMARY,None)==tray.PRIMARY
+assert fx_key('unexpected',[]) is None
+print('PASS single and composite EFX detection')

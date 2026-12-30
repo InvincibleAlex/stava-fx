@@ -19,7 +19,8 @@ int wmain(int argc,wchar_t** argv){
     OK(dev->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,&play));
     OK(dev->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,&loop));
     WAVEFORMATEX* wf=nullptr; OK(play->GetMixFormat(&wf));
-    if(wf->nChannels!=2 || wf->nSamplesPerSec!=48000 || wf->wBitsPerSample!=32) return 2;
+    if(wf->nChannels<1 || wf->nChannels>8 || wf->nSamplesPerSec!=48000 || wf->wBitsPerSample!=32) return 2;
+    const auto channels=wf->nChannels;
     OK(play->Initialize(AUDCLNT_SHAREMODE_SHARED,0,20000000,0,wf,nullptr));
     if(argc>1 && !specific){
         ComPtr<IAudioClient2> post; OK(loop.As(&post));
@@ -36,7 +37,7 @@ int wmain(int argc,wchar_t** argv){
         double x=0;
         for(int f:hz)x+=sin(omega*i*f);
         double fade=min(1.,min(i,71999-i)/4800.);
-        ((float*)buf)[2*i]=((float*)buf)[2*i+1]=float(0.001*x*fade);
+        for(int ch=0;ch<channels;++ch)((float*)buf)[channels*i+ch]=ch<2?float(0.001*x*fade):0;
     }
     OK(sink->ReleaseBuffer(72000,0));OK(loop->Start());OK(play->Start());
     Sleep(1600);
@@ -49,7 +50,7 @@ int wmain(int argc,wchar_t** argv){
         OK(tap->GetBuffer(&buf,&frames,&flags,nullptr,nullptr));
         for(unsigned j=0;j<frames;j++,n++){
             if(n<14400 || n>=62400 || (flags&AUDCLNT_BUFFERFLAGS_SILENT)) continue;
-            for(int k=0;k<3;k++)sum[k]+=double(((float*)buf)[2*j])*std::polar(1.,omega*n*hz[k]);
+            for(int k=0;k<3;k++)sum[k]+=double(((float*)buf)[channels*j])*std::polar(1.,omega*n*hz[k]);
         }
         OK(tap->ReleaseBuffer(frames));
     }

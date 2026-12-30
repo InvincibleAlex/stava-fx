@@ -50,7 +50,7 @@ struct Profile {
     }
 };
 struct Bank {
-    double state[2][12][2]{},k[12][5]{};
+    double state[8][12][2]{},k[12][5]{};
     double gain=1;
     bool enabled=false;
     void configure(const Settings& s,double rate){
@@ -63,7 +63,7 @@ struct Bank {
             double width=j==0?2*log2(4.5):j==1?2.:2.5;
             double db=j==0?s.bass*.15:j==1?s.treble*.15:s.eq[j-2]*.5;
             auto& c=k[j];
-            if(!db){c[0]=1;c[1]=c[2]=c[3]=c[4]=0;continue;}
+            if(!db || hz>=rate*.46){c[0]=1;c[1]=c[2]=c[3]=c[4]=0;continue;}
             if(rate==48000 && ((j==0 && s.bass==20)||(j==1 && s.treble==10))){
                 memcpy(c,tone[j],sizeof(c));continue;
             }
@@ -86,4 +86,3 @@ struct Bank {
         return v*gain;
     }
 };
-
