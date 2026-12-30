@@ -1,5 +1,51 @@
 # STAVA FX
 
+Windows system-wide EQ with bass, treble and ten bands. Includes a tray
+panel, automatic output setup and experimental per-app effects.
+
+## Windows preview
+
+For Windows 11 x64. Download STAVA-FX-Setup.exe and SHA256SUMS.txt from
+[Releases](https://github.com/InvincibleAlex/stava-fx/releases).
+Check the SHA-256 with Get-FileHash before running setup. This unsigned
+preview requires administrator access and restarts Windows Audio.
+Install from your own administrator account. Use Start → STAVA FX to
+launch the tray. Enable Start at sign-in from its context menu if desired.
+
+Setup requires a fresh installation. Do not install over a developer
+checkout already registered with the audio engine. For packaged versions
+choose Quit tray and uninstall via Windows Installed apps before upgrading.
+The uninstaller restores managed effect chains and retains user presets.
+Windows security policies and audio drivers can prevent an unsigned APO
+from loading. Keep your system protections enabled.
+
+## Build the installer
+
+Use Windows x64, Visual Studio 2022 C++ tools with Windows SDK 26100,
+PowerShell 7, NSIS 3 on PATH and Python 3.12 x64. From the project root run
+
+    python -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller==6.22.3
+    pwsh -File package.ps1
+
+The installer and checksum appear in dist. GitHub Actions builds on main,
+pull requests and manual runs. Pushing a v-prefixed tag publishes a preview
+with both files. Run the installer only on a test PC or VM before promoting
+a build. Confirm a fresh install, reboot, shared audio, app overrides,
+tray exit and restoration of existing effects after uninstall.
+
+## License and contributions
+
+STAVA FX is distributed under GPL-3.0-only. See LICENSE. The knob and icon
+licenses remain in LICENSE-knobs.txt and icons/LICENSE. The installer uses
+PyQt6, Qt, Python, comtypes, pycaw and psutil. It does not bundle BASS,
+BASS_FX or STAVA Player. The optional offline reference tests require
+separate access to the upstream libraries under their respective licenses.
+
+Pull requests are welcome. Include relevant tests and the Windows version
+and audio device used. Exclude local profiles, registry exports, recordings,
+credentials and proprietary binaries from issues and commits.
+
 ## Tray controls
 
 Open **STAVA FX** in Start or run **STAVA FX.cmd**. Click the amber and blue

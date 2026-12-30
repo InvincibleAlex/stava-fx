@@ -1,7 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-call "%ProgramFiles(x86)%\Microsoft Visual Studio\2022\BuildTools\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+for /f "tokens=*" %%i in ('"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath') do set "VSROOT=%%i"
+call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
 if not exist build mkdir build
 cd build
 cl /nologo /std:c++20 /EHsc /O2 /W4 /WX /LD /MT ../engine.cpp /Fe:stava.dll || exit /b 1

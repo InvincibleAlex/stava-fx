@@ -1,0 +1,53 @@
+name: Windows installer
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build tools
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller==6.22.3
+          if ($LASTEXITCODE) {throw 'pip failed'}
+          if (!(Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+            "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
+          }
+      - name: Compile, test and package
+        run: ./package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STAVA-FX-Windows-x64
+          path: |
+            dist/STAVA-FX-Setup.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: STAVA-FX-Windows-x64
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" STAVA-FX-Setup.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --generate-notes

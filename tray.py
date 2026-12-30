@@ -492,6 +492,12 @@ def main():
     app.setStyle('Fusion')
     app.setStyleSheet(STYLE)
     app.setWindowIcon(icon())
+    if '--self-test' in sys.argv:
+        from routing import matcher
+        from controls import DIR
+        assert matcher() and not glyphIcon('save').isNull()
+        devices()
+        return
     socket=QLocalSocket()
     socket.connectToServer('StavaFxTrayV1')
     if socket.waitForConnected(250):
@@ -523,7 +529,7 @@ def main():
     def autostart(checked):
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER,r'Software\Microsoft\Windows\CurrentVersion\Run') as run:
             if checked:
-                winreg.SetValueEx(run,'STAVA FX',0,winreg.REG_SZ,f'"{sys.executable}" "{Path(__file__).resolve()}" --background')
+                winreg.SetValueEx(run,'STAVA FX',0,winreg.REG_SZ,(f'"{sys.executable}" --background' if getattr(sys,'frozen',False) else f'"{sys.executable}" "{Path(__file__).resolve()}" --background'))
             else:
                 try:winreg.DeleteValue(run,'STAVA FX')
                 except FileNotFoundError:pass

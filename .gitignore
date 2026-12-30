@@ -4,3 +4,6 @@ __pycache__/
 *.wav
 headphones.ps1
 .venv/
+
+dist/
+*.spec
