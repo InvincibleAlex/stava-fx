@@ -3,3 +3,4 @@ __pycache__/
 *.dll
 *.wav
 headphones.ps1
+.venv/

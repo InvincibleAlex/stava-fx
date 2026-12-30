@@ -1,30 +1,49 @@
 # STAVA FX
 
-## Windows endpoint preview
+## Tray controls
 
-StavaTone.dll is a native x64 endpoint effect. It processes stereo float at
-48 kHz and passes other negotiated float formats through. The fixed preview
-uses Bass 20, Treble 10, flat EQ, -4 dB gain and a peak clamp. The real-time
-path has no BASS dependency. calibrate.py fits two filters from the offline
-BASS reference impulse responses. The maximum measured gain error between
-20 Hz and 20 kHz was under 0.00004 dB before gain and clamping.
+Open **STAVA FX** in Start or run **STAVA FX.cmd**. Click the amber and blue
+tray icon for Bass and Treble. Drag vertically or use the wheel. The power
+switch bypasses processing. Equalizer expands the ten bands and preamp.
+Save as creates a named preset. Right-click for start at sign-in or Quit tray.
 
-Build with build.cmd. Run build\probe.exe to test the DLL with the default
-mix format before installing. An elevated PowerShell 7 can run
-./endpoint.ps1 -Endpoint <render-device-guid> -Action Install for one device
-with a free EFX slot. This is local development registration, not a signed
-driver package. Driver updates may reset the association. On and Off switch
-only this effect. Remove unregisters it. These actions interrupt Windows audio.
-The original effect properties are exported under Program Files\STAVA FX.
-The two STAVA cmd files use Windows PowerShell and request elevation for switching.
+Global changes all connected STAVA outputs together. Per device restores
+independent profiles. A dot marks the Windows default. Selecting an output
+edits its profile without rerouting audio. New devices appear automatically.
+Choose Connect this output for a compatible device with a free endpoint
+effects slot. Registration or removal requires elevation and restarts audio.
+Ordinary edits do not restart audio. Existing manufacturer EFX are left alone.
 
-build\measure.exe plays three quiet tones for 1.5 s on the default output
-and analyzes the shared mix in memory. Pause other playback before testing.
-The live test with the installed effect measured -1.8380, -3.5205 and
--2.5126 dB at 60, 1000 and 12000 Hz, compared to 0 dB before activation.
-This checks digital output, not acoustic response. Exclusive streams may
-bypass the effect. Do not apply the same EQ twice in the player.
+## Local development install
 
+Build with build.cmd on Windows x64. With administrator privileges use
+`./endpoint.ps1 -Endpoint <render-device-guid> -Action Install` for the first
+endpoint or Update for the existing primary. Run setup-tray.ps1 as the desktop
+user with uv installed. Keep the checkout in place for the Start shortcut.
+Additional devices use output.ps1 with Attach or Detach. Detach secondary
+outputs before removing the primary. STAVA On.cmd and STAVA Off.cmd are
+legacy primary-only registration tools, independent of the live tray switch.
+
+This development APO is unsigned. The current build expects C:\Program Files.
+It processes stereo float at 44.1–192 kHz and passes other formats through.
+Live verification covered 48 kHz on USB and HDMI. Exclusive streams may bypass
+the effect. Device association may be reset by a driver update.
+
+The tray saves profiles in %LOCALAPPDATA%\STAVA FX\profiles.json. The APO
+reads numeric settings from two alternating slots in a mapped file per
+registered device. Each device retains its last settings after the tray
+exits. The renderer crossfades filter banks over 12 ms after each change.
+Default tone uses the offline calibrated BASS coefficients at 48 kHz. Other
+settings use parametric filters. Positive boosts can clip at the peak clamp.
+Avoid applying the same EQ a second time in a player.
+
+## Verification
+
+Run test_ui.py using the tray environment for simulated device changes and
+preset checks. build\probe.exe checks the default reference curve with a
+48 kHz stereo output and STAVA Original selected. build\measure.exe plays
+three quiet tones and measures the shared mix. Pass a full Windows endpoint
+ID to test a specific output. Pause other playback for measurement.
 ## Offline reference
 
 ## Build and verify

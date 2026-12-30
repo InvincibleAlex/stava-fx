@@ -7,19 +7,21 @@
 #include <complex>
 using Microsoft::WRL::ComPtr;
 #define OK(call) do { HRESULT hr=(call); if(FAILED(hr)){printf("line %d %lx\n",__LINE__,hr);return 1;} }while(0)
-int main(int argc,char**){
+int wmain(int argc,wchar_t** argv){
     OK(CoInitializeEx(nullptr,COINIT_MULTITHREADED));
     ComPtr<IMMDeviceEnumerator> en;
     OK(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(&en)));
     ComPtr<IMMDevice> dev;
-    OK(en->GetDefaultAudioEndpoint(eRender,eMultimedia,&dev));
+    bool specific=argc>1 && argv[1][0]==L'{';
+    if(specific){OK(en->GetDevice(argv[1],&dev));}
+    else{OK(en->GetDefaultAudioEndpoint(eRender,eMultimedia,&dev));}
     ComPtr<IAudioClient> play,loop;
     OK(dev->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,&play));
     OK(dev->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,&loop));
     WAVEFORMATEX* wf=nullptr; OK(play->GetMixFormat(&wf));
     if(wf->nChannels!=2 || wf->nSamplesPerSec!=48000 || wf->wBitsPerSample!=32) return 2;
     OK(play->Initialize(AUDCLNT_SHAREMODE_SHARED,0,20000000,0,wf,nullptr));
-    if(argc>1){
+    if(argc>1 && !specific){
         ComPtr<IAudioClient2> post; OK(loop.As(&post));
         AudioClientProperties p{sizeof(AudioClientProperties),FALSE,AudioCategory_Other,AUDCLNT_STREAMOPTIONS_POST_VOLUME_LOOPBACK};
         OK(post->SetClientProperties(&p));
@@ -54,4 +56,3 @@ int main(int argc,char**){
     for(int k=0;k<3;k++)printf("%d Hz %.4f dB\n",hz[k],20*log10(abs(sum[k])/24));
     printf("Frames %u\n",n);
 }
-

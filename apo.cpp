@@ -3,6 +3,7 @@
 #include <new>
 #include <cmath>
 #include "tone.h"
+#include "live.h"
 
 static const CLSID id={0x8ac5e685,0x2111,0x43f8,{0xb7,0x9d,0x0b,0x63,0x63,0x81,0xa2,0x22}};
 static const APO_REG_PROPERTIES props={id,APO_FLAG(APO_FLAG_DEFAULT|APO_FLAG_INPLACE),
@@ -10,7 +11,12 @@ static const APO_REG_PROPERTIES props={id,APO_FLAG(APO_FLAG_DEFAULT|APO_FLAG_INP
 static LONG objects;
 class Effect final:public CBaseAudioProcessingObject, public IAudioSystemEffects2 {
     LONG refs=1;
-    double state[2][2][2]{};
+    Profile profile;
+    Bank banks[2];
+    Settings current{1,20,10,-8,{}};
+    unsigned index=0,fade=0,span=480;
+    double rate=48000;
+    APO_REG_PROPERTIES registration=props;
     bool active=false;
     UINT32 capacity=0;
 public:
@@ -30,7 +36,7 @@ public:
         }
     } inner{this};
     IUnknown* controlling;
-    explicit Effect(IUnknown* outer):CBaseAudioProcessingObject(&props),controlling(outer?outer:&inner){InterlockedIncrement(&objects);}
+    explicit Effect(IUnknown* outer,REFCLSID key):CBaseAudioProcessingObject(&props),controlling(outer?outer:&inner){registration.clsid=key;m_pRegProperties=&registration;profile.open(key);InterlockedIncrement(&objects);}
     ~Effect(){InterlockedDecrement(&objects);}
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID i,void** p) override {return controlling->QueryInterface(i,p);}
     HRESULT query(REFIID i,void** p) {
@@ -53,12 +59,14 @@ public:
         **ids=id; *count=1;return S_OK;
     }
     HRESULT STDMETHODCALLTYPE Initialize(UINT32,BYTE*) override {m_bIsInitialized=true;return S_OK;}
-    HRESULT STDMETHODCALLTYPE Reset() override {ZeroMemory(state,sizeof(state));return S_OK;}
+    HRESULT STDMETHODCALLTYPE Reset() override {profile.read(current);banks[index].configure(current,rate);fade=0;return S_OK;}
     HRESULT STDMETHODCALLTYPE LockForProcess(UINT32 n,APO_CONNECTION_DESCRIPTOR** a,UINT32 m,APO_CONNECTION_DESCRIPTOR** b) override {
         HRESULT hr=CBaseAudioProcessingObject::LockForProcess(n,a,m,b);
         if(FAILED(hr)) return hr;
         capacity=min(a[0]->u32MaxFrameCount,b[0]->u32MaxFrameCount);
-        active=GetFramesPerSecond()==48000 && m_u32SamplesPerFrame==2;
+        rate=GetFramesPerSecond();
+        active=rate>=44100 && rate<=192000 && m_u32SamplesPerFrame==2;
+        span=unsigned(rate*.012);
         return Reset();
     }
     void STDMETHODCALLTYPE APOProcess(UINT32 n,APO_CONNECTION_PROPERTY** a,UINT32 m,APO_CONNECTION_PROPERTY** b) override {
@@ -75,18 +83,18 @@ public:
             if(flags==BUFFER_VALID && x!=y) memcpy(y,x,size_t(count)*m_u32SamplesPerFrame*sizeof(float));
             out.u32BufferFlags=flags; return;
         }
+        if(!fade && profile.read(current)){banks[index^1].configure(current,rate);fade=span;}
         bool sound=false;
         for(UINT32 i=0;i<count*2;++i){
             double v=flags==BUFFER_SILENT?0:x[i];
             if(!std::isfinite(v)) v=0;
-            for(int j=0;j<2;++j){
-                auto& s=state[i%2][j]; auto& k=tone[j];
-                double t=k[0]*v+s[0];
-                s[0]=k[1]*v-k[3]*t+s[1]; s[1]=k[2]*v-k[4]*t;
-                if(fabs(s[0])+fabs(s[1])<1e-22) s[0]=s[1]=0;
-                v=t;
+            double wet=banks[index].tick(i%2,v);
+            if(fade){
+                double mix=double(fade)/span;
+                wet=wet*mix+banks[index^1].tick(i%2,v)*(1-mix);
+                if(i%2 && --fade==0)index^=1;
             }
-            v*=0.6309573444801932; // -4 dB
+            v=wet;
             y[i]=float(max(-1.,min(1.,v)));
             sound |= y[i]!=0;
         }
@@ -96,7 +104,8 @@ public:
 class Factory final:public IClassFactory {
     LONG refs=1;
 public:
-    Factory(){InterlockedIncrement(&objects);}
+    CLSID key;
+    explicit Factory(REFCLSID c):key(c){InterlockedIncrement(&objects);}
     ~Factory(){InterlockedDecrement(&objects);}
     ULONG STDMETHODCALLTYPE AddRef() override {return InterlockedIncrement(&refs);}
     ULONG STDMETHODCALLTYPE Release() override {auto n=InterlockedDecrement(&refs);if(!n) delete this;return n;}
@@ -108,7 +117,7 @@ public:
     }
     HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer,REFIID i,void** p) override {
         if(outer && i!=IID_IUnknown) return CLASS_E_NOAGGREGATION;
-        auto o=new(std::nothrow) Effect(outer);
+        auto o=new(std::nothrow) Effect(outer,key);
         if(!o) return E_OUTOFMEMORY;
         auto hr=o->inner.QueryInterface(i,p);o->inner.Release();return hr;
     }
@@ -116,8 +125,9 @@ public:
 };
 STDAPI DllCanUnloadNow(){return objects?S_FALSE:S_OK;}
 STDAPI DllGetClassObject(REFCLSID c,REFIID i,void** p){
-    if(c!=id) return CLASS_E_CLASSNOTAVAILABLE;
-    auto f=new(std::nothrow) Factory;
+    if(c.Data1!=id.Data1) return CLASS_E_CLASSNOTAVAILABLE;
+    auto f=new(std::nothrow) Factory(c);
     if(!f) return E_OUTOFMEMORY;
     auto hr=f->QueryInterface(i,p); f->Release();return hr;
 }
+

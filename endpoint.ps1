@@ -1,6 +1,7 @@
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][Guid]$Endpoint,[ValidateSet('Install','Remove','Update','On','Off','Check')][string]$Action='Check')
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot\profile.ps1"
 $id='{8AC5E685-2111-43F8-B79D-0B636381A222}'
 $dir="$env:ProgramFiles\STAVA FX"
 $target="$dir\StavaTone.dll"
@@ -44,6 +45,7 @@ if($Action -eq 'Install'){
     reg.exe export "HKLM\$root\FxProperties" "$dir\before.reg" /y
     if($LASTEXITCODE){throw 'Backup failed'}
     $Endpoint.ToString() | Set-Content "$dir\device.txt"
+    Initialize-Profile $id
     Copy-Item "$PSScriptRoot\build\StavaTone.dll" $target
     try {
         New-Item "$com\InprocServer32" -Force | Out-Null
@@ -76,6 +78,7 @@ if($Action -eq 'Install'){
     }
 } elseif($Action -eq 'Update'){
     if((Get-Item $fx).GetValue($slot) -ne $id -or (Get-Content "$dir\device.txt") -ne $Endpoint.ToString()){throw 'Different endpoint'}
+    Initialize-Profile $id
     Copy-Item "$PSScriptRoot\build\StavaTone.dll" "$dir\new.dll" -ErrorAction Stop
     try {
         Stop-Service Audiosrv
@@ -85,6 +88,7 @@ if($Action -eq 'Install'){
     Start-Sleep 2
 } elseif($Action -eq 'Remove'){
     if((Get-Content "$dir\device.txt") -ne $Endpoint.ToString()){throw 'Different endpoint'}
+    if(Get-ChildItem "$dir\{8AC5E685-*.bin" | Where-Object {$_.BaseName -ne $id -and (Test-Path "HKLM:\SOFTWARE\Classes\CLSID\$($_.BaseName)")}){throw 'Detach secondary outputs before uninstalling the main APO'}
     Remove-Tone
 }
 "Service: $((Get-Service Audiosrv).Status) Slot: $((Get-Item $fx).GetValue($slot))"
