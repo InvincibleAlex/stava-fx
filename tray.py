@@ -1,4 +1,5 @@
 import sys
+from functools import cache
 
 from pathlib import Path
 from PyQt6.QtCore import Qt, QTimer, QRectF, QPoint
@@ -67,13 +68,8 @@ def button(text,fn,check=False):
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     return b
 
-def symbol(title,asset,callback):
-    b=button('',callback,True)
-    b.setObjectName('symbol')
-    b.setAccessibleName(title)
-    b.setToolTip(title)
-    b.setFixedHeight(36)
-    b.setIconSize(QSize(20,20))
+@cache
+def glyphIcon(asset):
     svg=(Path(__file__).parent/'icons'/(asset+'.svg')).read_bytes()
     glyph=QIcon()
     for state,color in [(QIcon.State.Off,b'#d4dae5'),(QIcon.State.On,b'#9cd5ff')]:
@@ -85,7 +81,21 @@ def symbol(title,asset,callback):
             renderer.render(painter)
             painter.end()
             glyph.addPixmap(pix,QIcon.Mode.Normal,state)
-    b.setIcon(glyph)
+    return glyph
+
+def setSymbol(b,title,asset,hint=''):
+    b.setIcon(glyphIcon(asset))
+    b.setAccessibleName(title)
+    b.setAccessibleDescription(hint)
+    b.setToolTip(title+'\n'+hint if hint else title)
+
+def symbol(title,asset,callback,*,hint='',checkable=True):
+    b=button('',callback,checkable)
+    b.setObjectName('symbol')
+    b.setFixedHeight(36)
+    if not checkable:b.setFixedWidth(42)
+    b.setIconSize(QSize(20,20))
+    setSymbol(b,title,asset,hint)
     return b
 
 class GainSlider(QSlider):
@@ -157,8 +167,8 @@ class Panel(QFrame):
         self.appBox.setPlaceholderText('Start playback in an app')
         self.appBox.setMaxVisibleItems(12)
         appLine.addWidget(self.appBox,1)
-        self.inherit=button('Use default',self.resetApp)
-        self.inherit.setToolTip('Remove the override and follow Global or Per device')
+        self.inherit=symbol('Use default','rotate-ccw',self.resetApp,checkable=False,
+                            hint='Remove the app override and follow Global or Per device.')
         appLine.addWidget(self.inherit)
         body.addWidget(self.appBar)
         self.appBar.hide()
@@ -187,7 +197,7 @@ class Panel(QFrame):
         self.preset.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.preset.activated.connect(self.applyPreset)
         controls.addWidget(self.preset,1)
-        self.saveAs=button('Save as…',self.savePreset)
+        self.saveAs=symbol('Save as…','file-pen-line',self.savePreset,checkable=False)
         controls.addWidget(self.saveAs)
         self.presets={'STAVA Original':DEFAULT,'Flat':FLAT,**store.data['presets']}
         self.preset.addItems(['Custom',*self.presets])
@@ -335,7 +345,7 @@ class Panel(QFrame):
         if self.selected==self.current and status=='Connected':info+='   ·   Default output'
         self.scope.setText(info+('   ·   '+str(rate/1000).rstrip('0').rstrip('.')+' kHz' if rate else ''))
         self.scope.setToolTip(name if per else '\n'.join(names))
-        self.saveAs.setText('Save' if self.appsMode else 'Save as…')
+        self.updateSaveButton()
         if self.appsMode:self.appInfo()
         for widget in [*self.knobs,self.eq,self.power,self.preset,self.saveAs]:
             widget.setEnabled(bool(self.appKey) if self.appsMode else status=='Connected' or (not per and bool(names)))
@@ -410,6 +420,16 @@ class Panel(QFrame):
             self.showValues(p)
             self.edit()
 
+    def updateSaveButton(self):
+        if self.appsMode:
+            hint='Save a numbered preset for this app.'
+            if self.appKey:
+                title=self.store.next_app_title(self.appName())
+                hint=f'Save current settings as “{title}”.'
+            setSymbol(self.saveAs,'Save','save',hint)
+        else:
+            setSymbol(self.saveAs,'Save as…','file-pen-line','Choose a name for a new preset.')
+
     def savePreset(self):
         if self.appsMode:
             if not self.appKey:return
@@ -428,6 +448,7 @@ class Panel(QFrame):
         if self.store.initialize_app_default():self.sync()
         self.preset.addItem(title)
         self.preset.setCurrentText(title)
+        self.updateSaveButton()
         self.persist()
 
     def toggleEq(self):

@@ -141,11 +141,19 @@ with TemporaryDirectory() as tmp, patch('tray.devices',return_value=(a,devices))
         panel.appBox.setCurrentIndex(index)
         panel.chooseApp(index)
     choose('chrome.exe')
-    assert panel.preset.currentText()=='Main' and panel.saveAs.text()=='Save'
+    assert panel.preset.currentText()=='Main'
+    def checkAction(btn,title,hint):
+        assert not btn.text() and not btn.icon().isNull() and not btn.isCheckable()
+        assert btn.accessibleName()==title and btn.toolTip().startswith(title+'\n')
+        assert hint in btn.accessibleDescription() and hint in btn.toolTip()
+    checkAction(panel.inherit,'Use default','Remove the app override')
+    checkAction(panel.saveAs,'Save','Google Chrome 1')
+    saveIcon=panel.saveAs.icon().cacheKey()
     assert 'Using Main' in panel.scope.text()
     panel.knobs[0].setValue(35)
     panel.saveAs.click()
     assert panel.preset.currentText()=='Google Chrome 1'
+    checkAction(panel.saveAs,'Save','Google Chrome 2')
     panel.sliders[1].setValue(7)
     panel.saveAs.click()
     assert panel.preset.currentText()=='Google Chrome 2'
@@ -171,7 +179,14 @@ with TemporaryDirectory() as tmp, patch('tray.devices',return_value=(a,devices))
     panel.inherit.click()
     assert panel.profile()==main and panel.preset.currentText()=='Main'
     panel.mode(0)
-    assert panel.saveAs.text()=='Save as…'
+    checkAction(panel.saveAs,'Save as…','Choose a name')
+    assert panel.saveAs.icon().cacheKey()!=saveIcon
+    panel.mode(1)
+    checkAction(panel.saveAs,'Save as…','Choose a name')
+    prompt.return_value=('Preset test',True)
+    panel.saveAs.click()
+    assert Store(path).data['presets']['Preset test']==main
+    panel.mode(0)
     panel.knobs[0].setValue(24)
     panel.persist()
     assert not panel.store.initialize_app_default() and Store(path).get(a)[1]==24

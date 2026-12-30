@@ -6,7 +6,9 @@ Open **STAVA FX** in Start or run **STAVA FX.cmd**. Click the amber and blue
 tray icon for Bass and Treble. Drag vertically or use the wheel. The power
 switch bypasses processing. Equalizer expands the ten bands and preamp.
 Hover over the globe, headphones, grid or slider icon to see its label.
-Global and Per device offer Save as for a named preset. Right-click for start at sign-in or Quit tray.
+The page and pen icon opens Save as in Global and Per device. In Apps,
+hover over the disk to preview the next preset name. The curved arrow
+restores the default settings for that app. Right-click for start at sign-in or Quit tray.
 
 Global changes all connected STAVA outputs together. Per device restores
 independent profiles. A dot marks the Windows default. Selecting an output
@@ -136,4 +138,4 @@ post-effect gain with unity default. It excludes the player's 0.8 volume
 factor, file-specific gain and master volume. The player limiter is a
 compressor before EQ, not a final peak ceiling. Positive boosts can clip.
 
-The tray uses four SVG icons from [Lucide](https://lucide.dev/) under the [included license](icons/LICENSE).
+The tray uses SVG icons from [Lucide](https://lucide.dev/) under the [included license](icons/LICENSE).
