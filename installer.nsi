@@ -37,7 +37,7 @@ FunctionEnd
 Section
   SetOutPath "$INSTDIR\app"
   File /r "dist\StavaFX\*.*"
-  File "LICENSE" "LICENSE-knobs.txt" "README.md"
+  File "LICENSE" "LICENSE-knobs.txt" "README.md" "DEVELOPMENT.md"
   SetOutPath "$INSTDIR\setup"
   File "package-audio.ps1" "auto-setup.ps1" "profile.ps1"
   SetOutPath "$INSTDIR\setup\build"
