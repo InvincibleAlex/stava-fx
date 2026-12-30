@@ -10,7 +10,8 @@ cl /nologo /std:c++20 /EHsc /O2 /W4 /WX /LD /MT ../apo.cpp AudioBaseProcessingOb
 
 cl /nologo /std:c++20 /EHsc /O2 /MT ../probe.cpp audiomediatypecrt.lib ole32.lib uuid.lib /Fe:probe.exe /link /NODEFAULTLIB:atls.lib || exit /b 1
 
-cl /nologo /std:c++20 /EHsc /O2 /MT ../measure.cpp ole32.lib uuid.lib /Fe:measure.exe || exit /b 1
+cl /nologo /std:c++20 /EHsc /O2 /MT /LD ../match.cpp mmdevapi.lib ole32.lib uuid.lib /Fe:AppMatch.dll || exit /b 1
+cl /nologo /std:c++20 /EHsc /O2 /MT ../measure.cpp mmdevapi.lib ole32.lib uuid.lib /Fe:measure.exe || exit /b 1
 
 
 

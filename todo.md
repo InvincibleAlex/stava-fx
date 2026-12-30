@@ -20,3 +20,11 @@ Verificat la 48 kHz pe Samsung USB C și NVIDIA HDMI. Reconectarea a fost simula
 - [x] Integrare în lista de efecte Realtek, cu păstrarea celor trei efecte existente și verificarea răspunsului prin loopback.
 - [x] Detectare automată în fundal și aplicarea profilului global pe ieșirile noi.
 - [x] Verificări la 48 kHz pe Samsung USB, Realtek, NVIDIA și trei ieșiri virtuale Nahimic.
+
+## Apps
+
+- [x] Listă de sesiuni Windows, profil per aplicație, EQ, Bass, Treble și On/Off.
+- [x] Procesare simultană înainte de mixaj și revenire la profilul de bază la ieșirea din tray.
+- [x] Test cu două procese la 48 kHz pe Samsung USB și identificare Chrome.
+- [ ] Verificare cu Discord într-un apel real și cu mai multe fluxuri ale aceleiași aplicații.
+- [ ] Coordonare cu STAVA Player pentru dezactivarea automată a efectelor locale.

@@ -9,6 +9,10 @@ from PyQt6.QtWidgets import (QApplication,QWidget,QLabel,QHBoxLayout,QVBoxLayout
 from PyQt6.QtNetwork import QLocalServer,QLocalSocket
 from controls import DEFAULT, FLAT, PRIMARY, Store, devices
 from knobs import KnobGraphic
+from routing import Router
+from sessions import NAMES
+from PyQt6.QtWidgets import QFileIconProvider
+from PyQt6.QtCore import QFileInfo
 
 STYLE="""
 QWidget{background:#121419;color:#eef1f7;font:14px 'Segoe UI';}
@@ -84,6 +88,12 @@ class Panel(QFrame):
         self.setObjectName('panel')
         self.setWindowTitle('STAVA FX')
         self.store=store
+        self.rules=store.data.setdefault('apps',{})
+        self.router=Router()
+        self.appsMode=False
+        self.appKey=None
+        self.menuState=None
+        self.iconProvider=QFileIconProvider()
         self.loading=True
         self.outputs={}
         self.current=self.selected=''
@@ -104,14 +114,28 @@ class Panel(QFrame):
         top.addWidget(close)
         modes=row(body)
         self.modes=[]
-        for i,title in enumerate(['Global','Per device']):
-            b=button(title,lambda _,i=i:self.mode(bool(i)),True)
+        for i,title in enumerate(['Global','Per device','Apps']):
+            b=button(title,lambda _,i=i:self.mode(i),True)
             modes.addWidget(b,1)
             self.modes.append(b)
         self.output=QComboBox()
         self.output.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.output.activated.connect(self.choose)
         body.addWidget(self.output)
+        self.appBar=QWidget()
+        appLine=QHBoxLayout(self.appBar)
+        appLine.setContentsMargins(0,0,0,0)
+        self.appBox=QComboBox()
+        self.appBox.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.appBox.activated.connect(self.chooseApp)
+        self.appBox.setPlaceholderText('Start playback in an app')
+        self.appBox.setMaxVisibleItems(12)
+        appLine.addWidget(self.appBox,1)
+        self.inherit=button('Use default',self.resetApp)
+        self.inherit.setToolTip('Remove the override and follow Global or Per device')
+        appLine.addWidget(self.inherit)
+        body.addWidget(self.appBar)
+        self.appBar.hide()
         self.scope=label('','muted')
         self.scope.setWordWrap(True)
         body.addWidget(self.scope)
@@ -137,7 +161,8 @@ class Panel(QFrame):
         self.preset.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.preset.activated.connect(self.applyPreset)
         controls.addWidget(self.preset,1)
-        controls.addWidget(button('Save as…',self.savePreset))
+        self.saveAs=button('Save as…',self.savePreset)
+        controls.addWidget(self.saveAs)
         self.presets={'STAVA Original':DEFAULT,'Flat':FLAT,**store.data['presets']}
         self.preset.addItems(['Custom',*self.presets])
         self.expand=button('Equalizer   ▾',self.toggleEq)
@@ -169,6 +194,70 @@ class Panel(QFrame):
         self.poll=QTimer(self,interval=2000)
         self.poll.timeout.connect(self.refresh)
         self.poll.start()
+        self.monitor=QTimer(self,interval=280)
+        self.monitor.timeout.connect(self.pollApps)
+        self.monitor.start()
+
+    def pollApps(self):
+        visible=self.appsMode and self.isVisible()
+        try:self.router.poll(self.outputs,self.rules,visible)
+        except (OSError,ValueError,AttributeError) as err:
+            if visible:self.scope.setText(str(err))
+            return
+        if visible:self.refreshApps()
+
+    def refreshApps(self):
+        if self.appBox.view().isVisible():return
+        apps=self.router.snapshot.get(self.selected,{})
+        rows=[]
+        for key in (set(apps)|set(self.rules))-{'?'}:
+            item=apps.get(key)
+            name=item.name if item else NAMES.get(key,Path(key).stem)
+            active=bool(item and item.active)
+            rows.append((not active,name,key,item.exe if item else ''))
+        rows.sort()
+        if self.menuState==rows:
+            self.appInfo()
+            return
+        self.menuState=rows
+        self.appBox.clear()
+        for idle,name,key,exe in rows:
+            text=name+('  ·  Idle' if idle else '')
+            self.appBox.addItem(text,key)
+            i=self.appBox.count()-1
+            if exe:self.appBox.setItemIcon(i,self.iconProvider.icon(QFileInfo(exe)))
+            self.appBox.setItemData(i,key,Qt.ItemDataRole.ToolTipRole)
+        if self.appKey not in (set(apps)|set(self.rules)):
+            self.appKey=rows[0][2] if rows else None
+        self.appBox.setCurrentIndex(self.appBox.findData(self.appKey) if self.appKey else -1)
+        self.load()
+
+    def chooseApp(self,i):
+        self.appKey=self.appBox.itemData(i)
+        self.load()
+
+    def resetApp(self):
+        self.rules.pop(self.appKey,None)
+        self.router.publish(self.rules)
+        self.persist()
+        self.menuState=None
+        self.refreshApps()
+
+    def appInfo(self):
+        custom=self.appKey in self.rules
+        self.inherit.setEnabled(custom)
+        if not self.appKey:msg='Play audio to see apps on this output'
+        elif not custom:msg='Using '+('Per device' if self.store.data['per'] else 'Global')+'  ·  Edit to override'
+        else:
+            state=self.router.status.get((self.selected,self.appKey),'Waiting for audio')
+            msg=state+'  ·  App profile on all outputs'
+        self.scope.setText(msg)
+        self.scope.setToolTip('App settings replace base effects. Keep STAVA FX running in the tray.')
+
+    def profile(self):
+        if self.appsMode and self.appKey in self.rules:return self.rules[self.appKey].copy()
+        return self.store.get(self.selected)
+
 
     def refresh(self,force=False):
         current,outputs=devices()
@@ -184,16 +273,18 @@ class Panel(QFrame):
             self.output.addItem(text if status=='Connected' else '○  '+text,guid)
             self.output.setItemData(self.output.count()-1,f'{name} · {label_} · {status}',Qt.ItemDataRole.ToolTipRole)
         self.output.setCurrentIndex(self.output.findData(self.selected))
+        if self.appsMode:self.updateApps()
         self.load()
         self.sync()
 
     def choose(self,i):
         self.selected=self.output.itemData(i)
+        if self.appsMode:self.updateApps()
         self.load()
 
     def load(self):
         per=self.store.data['per']
-        for i,b in enumerate(self.modes):b.setChecked(i==per)
+        for i,b in enumerate(self.modes):b.setChecked(i==(2 if self.appsMode else per))
         name,key,status,rate,_=self.outputs.get(self.selected,('',None,'No active output',0,''))
         names=[v[0] for v in self.outputs.values() if v[2]=='Connected']
         info=('Only this output' if per else f'All connected outputs ({len(names)})')
@@ -203,13 +294,24 @@ class Panel(QFrame):
         if self.selected==self.current and status=='Connected':info+='   ·   Default output'
         self.scope.setText(info+('   ·   '+str(rate/1000).rstrip('0').rstrip('.')+' kHz' if rate else ''))
         self.scope.setToolTip(name if per else '\n'.join(names))
-        for widget in [*self.knobs,self.eq,self.power,self.preset]:
-            widget.setEnabled(status=='Connected' or (not per and bool(names)))
-        self.showValues(self.store.get(self.selected))
+        if self.appsMode:self.appInfo()
+        for widget in [*self.knobs,self.eq,self.power,self.preset,self.saveAs]:
+            widget.setEnabled(bool(self.appKey) if self.appsMode else status=='Connected' or (not per and bool(names)))
+        self.showValues(self.profile())
         self.fit()
 
+    def updateApps(self):
+        self.menuState=None
+        self.pollApps()
+        self.refreshApps()
+
     def mode(self,per):
-        self.store.data['per']=per
+        self.appsMode=per==2
+        self.appBar.setVisible(self.appsMode)
+        if self.appsMode:
+            self.updateApps()
+            return
+        self.store.data['per']=bool(per)
         self.load()
         self.sync()
         self.persist()
@@ -234,8 +336,14 @@ class Panel(QFrame):
         if self.loading:return
         p=[int(self.power.isChecked())]+[round(w.value()) for w in self.knobs+self.sliders]
         self.display(p)
-        self.store.change(self.selected,p)
-        self.sync()
+        if self.appsMode:
+            if not self.appKey:return
+            self.rules[self.appKey]=p
+            self.router.publish(self.rules)
+            self.appInfo()
+        else:
+            self.store.change(self.selected,p)
+            self.sync()
         self.saveTimer.start()
 
     def sync(self):
@@ -260,7 +368,7 @@ class Panel(QFrame):
         if title in self.presets or title=='Custom':
             QMessageBox.information(self,'STAVA FX','Choose a different name.')
             return
-        self.presets[title]=self.store.data['presets'][title]=self.store.get(self.selected)
+        self.presets[title]=self.store.data['presets'][title]=self.profile()
         self.preset.addItem(title)
         self.preset.setCurrentText(title)
         self.persist()
@@ -350,6 +458,7 @@ def main():
             else:panel.popup()
     tray.activated.connect(clicked)
     tray.show()
+    app.aboutToQuit.connect(panel.router.close)
     app.aboutToQuit.connect(panel.persist)
     app.aboutToQuit.connect(tray.hide)
     if '--background' not in sys.argv:panel.popup()

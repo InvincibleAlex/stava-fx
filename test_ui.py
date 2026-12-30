@@ -76,6 +76,33 @@ with TemporaryDirectory() as tmp, patch('tray.devices',return_value=(a,devices))
     assert panel.knobs[1].value()==43 and panel.store.get(b)[2]==10
     print('PASS new automatic device and per-device reconnection')
 
+    from sessions import App
+    active={'discord.exe':App('Discord','',True), 'chrome.exe':App('Google Chrome','',True)}
+    base=panel.store.get(c)
+    with patch('routing.sessions',return_value={c:active}):
+        panel.mode(2)
+        assert panel.appKey=='discord.exe'
+        panel.power.click()
+        panel.chooseApp(panel.appBox.findData('chrome.exe'))
+        panel.appBox.setCurrentIndex(panel.appBox.findData('chrome.exe'))
+        assert panel.power.isChecked()
+        panel.knobs[0].setValue(50)
+        scroll(panel.sliders[1],120)
+        panel.pollApps()
+        panel.persist()
+        panel.grab().save('build/apps.png')
+        panel.toggleEq()
+        panel.grab().save('build/apps-compact.png')
+        rules=Store(path).data['apps']
+        assert rules['chrome.exe'][1]==50 and rules['chrome.exe'][4]==1
+        assert rules['discord.exe'][0]==0 and panel.store.get(c)==base
+        panel.inherit.click()
+        assert panel.profile()==base and 'chrome.exe' not in panel.rules
+        panel.mode(True)
+        assert panel.store.get(c)==base and panel.store.data['per']
+        panel.router.close()
+        print('PASS simultaneous app preferences, EQ, bypass, reset, persistence and device isolation')
+
 from controls import fx_key
 assert fx_key(None,['other',tray.PRIMARY.lower()])==tray.PRIMARY
 assert fx_key(tray.PRIMARY,None)==tray.PRIMARY

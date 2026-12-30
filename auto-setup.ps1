@@ -24,6 +24,7 @@ if($Action -eq 'Install'){
     }
     Initialize-Profile 'global'
     [IO.File]::WriteAllText("$dir\owner.sid",[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+    if(Test-Path $exe){Copy-Item $exe "$dir\previous-outputs.exe" -Force}
     Copy-Item "$PSScriptRoot\build\StavaOutputs.exe" $exe -Force
     Copy-Item "$PSScriptRoot\build\StavaTone.dll" "$dir\upgrade.dll" -Force
     if(!(Test-Path $backup)){Copy-Item $target $backup}
@@ -38,6 +39,7 @@ try {
         [IO.File]::Replace("$dir\upgrade.dll",$target,"$dir\previous.dll")
         & $exe --scan
         if($LASTEXITCODE){throw 'Initial scan failed'}
+        Start-Service $service
     }else{
         & $exe --restore
         if($LASTEXITCODE){throw 'Could not restore effects'}

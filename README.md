@@ -25,6 +25,38 @@ own settings while Per device is enabled. A new endpoint ID is treated as
 a new device. If a virtual device feeds a second processed output, use
 Per device and switch off one of the stages to avoid applying EQ twice.
 
+## Apps (experimental)
+
+Select a playback device and choose a session in **Apps**. Active apps appear
+first. Adjust EQ, Bass, Treble or power to create a saved override. **Off**
+bypasses STAVA for that app, even with Global enabled. **Use default** removes
+the override. Rules follow the executable name across devices. A saved rule
+can be enabled even when the base profile is off. External player effects
+still run, including any local EQ in STAVA Player.
+
+The tray uses Windows playback sessions and short process loopback comparisons
+to identify the corresponding pre-mix streams. Matching runs locally, with
+no audio files or microphone capture. Only short fingerprints and control
+values are shared in memory. An unambiguous match activates per-stream
+processing for the device and bypasses the endpoint stage. Other normal
+streams then use the base profile. The first fraction of a second can use
+the base settings while the tray matches a new stream. Closing the window
+keeps rules active. Quit tray returns to the base profile. Stale assignments
+expire after 1.8 seconds.
+
+This depends on Windows supporting process loopback and loading the stream
+APO. Identical audio, silence, protection, short sounds, multiple streams
+from a single app or some driver modes can prevent identification. Check
+for **Active** or **Bypassed**. A pending match keeps the base profile.
+System sounds have no process ID and can only be identified in isolation.
+Raw and exclusive playback may skip effects. Up to 32 stream slots are
+available per endpoint.
+
+For an opt-in live test on a 48 kHz shared default device, run
+.venv\Scripts\python.exe test_dual.py after installation. Two temporary
+test processes generate quiet tones and measure their own outputs. The
+test uses temporary rules in memory. Run without other app overrides active.
+
 ## Local development install
 
 1. Build with build.cmd on Windows x64. The service uses the .NET Framework
@@ -35,7 +67,7 @@ Per device and switch off one of the stages to avoid applying EQ twice.
 3. Run `./auto-setup.ps1` from elevated PowerShell under the desktop account.
    This installs the APO and the automatic LocalSystem service in Program Files.
    The service has no user command interface. Registration metadata is kept
-   in HKLM under Software\STAVA FX\AutoOutputs. See outputs.log in the
+   in HKLM under Software\STAVA FX\AutoOutputs and Software\STAVA FX\Streams. See outputs.log in the
    installation folder for new registrations.
 4. Run setup-tray.ps1 with uv installed as the desktop user. Keep the
    checkout in place for the Start shortcut.
